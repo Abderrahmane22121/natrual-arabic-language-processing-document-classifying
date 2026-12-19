@@ -22,3 +22,5 @@ data/embeddings/*
 
 data/results/*
 !data/results/.gitkeep
+
+notebooks/tfidf.ipynb
