@@ -1,0 +1,14 @@
+jupyter
+ipykernel
+numpy
+pandas
+scipy
+matplotlib
+nltk
+gensim
+scikit-learn
+requests
+beautifulsoup4
+cloudscraper
+streamlit
+altair
