@@ -60,6 +60,11 @@ def lire(path):
     return contenu
 
 
+def livres_du_theme(theme_dir):
+    # <theme>_tokens.txt (tous les tokens du theme) n'est pas un livre
+    return sorted(p for p in theme_dir.glob('*.txt') if p.stem != f'{theme_dir.name}_tokens')
+
+
 @st.cache_data(show_spinner='Chargement du corpus...')
 def charger_corpus():
     """Un livre par ligne : theme, titre, nombre de tokens, mots distincts, caracteres bruts."""
@@ -67,7 +72,7 @@ def charger_corpus():
     if not PROCESSED_DIR.exists():
         return pd.DataFrame(columns=['theme', 'livre', 'tokens', 'mots_distincts', 'caracteres'])
     for theme_dir in sorted(d for d in PROCESSED_DIR.iterdir() if d.is_dir()):
-        for path in sorted(theme_dir.glob('*.txt')):
+        for path in livres_du_theme(theme_dir):
             tokens = lire(path).split()
             raw = RAW_DIR / theme_dir.name / path.name
             lignes.append({
@@ -88,7 +93,7 @@ def tokens_livre(theme, livre):
 @st.cache_data
 def frequences_theme(theme):
     fd = FreqDist()
-    for path in (PROCESSED_DIR / theme).glob('*.txt'):
+    for path in livres_du_theme(PROCESSED_DIR / theme):
         fd.update(lire(path).split())
     return fd
 
@@ -99,10 +104,26 @@ def charger_resultats():
     for path in sorted(CORPUS_DIR.glob('resultats_*.tsv')):
         table = pd.read_csv(path, sep='\t')
         table['fichier'] = path.name
+        # resultats_<nom>_livres.tsv : evaluation par livre (vote des passages)
+        table['niveau'] = 'livres' if path.stem.endswith('_livres') else 'passages'
+        tables.append(table)
+    # resultats des notebooks BoW, TF-IDF et anti-OOV (un seul CSV, classifieurs abreges)
+    csv = RACINE / 'data' / 'results' / 'resultats.csv'
+    if csv.exists():
+        table = pd.read_csv(csv)
+        table['classifieur'] = table['classifieur'].replace(NOMS_CLASSIFIEURS)
+        table['representation'] = table['representation'].replace(NOMS_REPRESENTATIONS)
+        table['fichier'] = csv.name
+        table['niveau'] = 'passages'
         tables.append(table)
     if not tables:
         return pd.DataFrame()
     return pd.concat(tables, ignore_index=True)
+
+
+NOMS_CLASSIFIEURS = {'SVM': 'SVM', 'DT': 'Arbre de decision', 'RF': 'Foret aleatoire',
+                     'KNN': 'KNN', 'LR': 'Regression logistique'}
+NOMS_REPRESENTATIONS = {'BoG': 'BoW', 'tfidf': 'TF-IDF', 'tfidf_w2v': 'Anti-OOV (word2vec + TF-IDF)'}
 
 
 def graphique_mots(fd, n=20, couleur='#4C78A8'):
@@ -236,6 +257,10 @@ def page_resultats():
 
     metriques = {'f1': 'F1', 'accuracy': 'Accuracy', 'precision': 'Précision', 'rappel': 'Rappel'}
     metrique = st.radio('Mesure', list(metriques), format_func=metriques.get, horizontal=True)
+    if resultats['niveau'].nunique() > 1:
+        niveaux = {'passages': 'Par passage (documents de 1 000 tokens)', 'livres': 'Par livre (vote des passages)'}
+        niveau = st.radio('Évaluation', list(niveaux), format_func=niveaux.get, horizontal=True)
+        resultats = resultats[resultats['niveau'] == niveau]
 
     representations = sorted(resultats['representation'].unique())
     choix = st.multiselect('Représentations', representations, default=representations)
@@ -275,7 +300,7 @@ def page_resultats():
     st.altair_chart(heatmap + texte, width='stretch')
 
     st.subheader('Tableau complet')
-    st.dataframe(data.drop(columns=['fichier']).style.format({m: '{:.3f}' for m in metriques})
+    st.dataframe(data.drop(columns=['fichier', 'niveau']).style.format({m: '{:.3f}' for m in metriques})
                  .highlight_max(subset=[metrique], color='#c6dbef'),
                  hide_index=True, width='stretch')
     st.caption("Chaque notebook de représentation enregistre ses résultats dans `data/corpuses/resultats_<nom>.tsv` "
@@ -291,7 +316,7 @@ TAILLE_DOC = 1000
 
 
 def signature_corpus():
-    return sorted(f'{p.parent.name}/{p.name}' for p in PROCESSED_DIR.glob('*/*.txt'))
+    return sorted(f'{p.parent.name}/{p.name}' for d in PROCESSED_DIR.iterdir() if d.is_dir() for p in livres_du_theme(d))
 
 
 @st.cache_resource(show_spinner=False)
