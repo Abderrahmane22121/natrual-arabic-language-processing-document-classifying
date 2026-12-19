@@ -8,17 +8,17 @@ __pycache__/
 venv/
 
 # Data (large, re-creatable): keep the folders, ignore the contents
-data/raw/*
-!data/raw/.gitkeep
+# data/raw/*
+# !data/raw/.gitkeep
 
-data/processed/*
-!data/processed/.gitkeep
+# data/processed/*
+# !data/processed/.gitkeep
 
-data/corpuses/*
-!data/corpuses/.gitkeep
+# data/corpuses/*
+# !data/corpuses/.gitkeep
 
-data/embeddings/*
-!data/embeddings/.gitkeep
+# data/embeddings/*
+# !data/embeddings/.gitkeep
 
-data/results/*
-!data/results/.gitkeep
+# data/results/*
+# !data/results/.gitkeep
